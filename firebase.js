@@ -8,7 +8,7 @@ import { getFirestore } from
   "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyCF7bSEybBm0klIfTBN1MARV4x6EK2TXE",
+  apiKey: "AIzaSyCF7bSEybjBm0klIfTBN1MARV4x6EK2TXE",
   authDomain: "cinemate-7f4bd.firebaseapp.com",
   projectId: "cinemate-7f4bd",
   storageBucket: "cinemate-7f4bd.firebasestorage.app",
