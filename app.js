@@ -1,437 +1,48 @@
 import { auth, db } from "./firebase.js";
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import { doc, getDoc, runTransaction, onSnapshot, serverTimestamp, collection, addDoc, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
-import {
-  createUserWithEmailAndPassword, signInWithEmailAndPassword,
-  updateProfile, onAuthStateChanged, signOut
-} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-
-import {
-  doc, runTransaction, onSnapshot, serverTimestamp
-} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-
-// Elements
 const $ = id => document.getElementById(id);
-const authPanel = $("authPanel");
-const dashboardPanel = $("dashboardPanel");
-const roomPanel = $("roomPanel");
-const authForm = $("authForm");
-const authToggle = $("authToggle");
-const authSubmit = $("authSubmit");
-const logoutBtn = $("logoutBtn");
-const nameFieldWrap = $("nameFieldWrap");
-const displayName = $("displayName");
-const email = $("email");
-const password = $("password");
-const statusMessage = $("statusMessage");
-const dashboardMessage = $("dashboardMessage");
-const roomMessage = $("roomMessage");
-const createRoomBtn = $("createRoomBtn");
-const joinRoomBtn = $("joinRoomBtn");
-const leaveRoomBtn = $("leaveRoomBtn");
-const closeRoomBtn = $("closeRoomBtn");
+let currentUser=null, registering=false, roomCode=null, roomData=null, roomUnsub=null, chatUnsub=null, busy=false, player=null, lastVideoKey="";
+const roomRef=()=>doc(db,"rooms",roomCode);
+const nameOf=u=>u?.displayName || u?.email?.split("@")[0] || "Movie Lover";
+function msg(el,s,error=false){$(el).textContent=s||"";$(el).classList.toggle("error",!!error);$(el).classList.toggle("success",!!s&&!error);}
+function errorText(e){const m={"auth/email-already-in-use":"This email is already registered.","auth/invalid-email":"Enter a valid email address.","auth/invalid-credential":"Email or password is incorrect.","auth/weak-password":"Use at least 6 characters for your password.","permission-denied":"Permission denied. Please check the Firestore rules.","unavailable":"Firebase is unavailable. Try again."};return m[e.code]||e.message||"Something went wrong.";}
+function codeGen(){const a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";const n=crypto.getRandomValues(new Uint32Array(6));return [...n].map(x=>a[x%a.length]).join("");}
+function stopListeners(){roomUnsub?.();chatUnsub?.();roomUnsub=null;chatUnsub=null;}
+function show(which){$("authPanel").hidden=which!=="auth";$("dashboardPanel").hidden=which!=="dashboard";$("roomPanel").hidden=which!=="room";}
+function cleanUrl(){const u=new URL(location.href);u.searchParams.delete("room");history.replaceState({},"",u);}
+async function copy(s){try{await navigator.clipboard.writeText(s);return true;}catch{return false;}}
+function isHost(){return !!roomData&&roomData.hostId===currentUser?.uid;}
+function isMember(r){return r.members?.includes(currentUser?.uid);}
+function roomName(r,uid,i){return uid===r.hostId?(r.hostName||"Host"):(r.memberNames?.[uid]||`Member ${i+1}`);}
 
-let currentUser = null;
-let isRegistering = false;
-let activeRoomCode = null;
-let activeRoomData = null;
-let roomUnsubscribe = null;
-let roomActionRunning = false;
+$("authToggle").onclick=()=>{registering=!registering;$("nameFieldWrap").hidden=!registering;$("displayName").required=registering;$("formTitle").textContent=registering?"Create your account":"Sign in";$("formSubtitle").textContent=registering?"Create an account for your movie nights.":"Continue to your private cinema.";$("authSubmit").textContent=registering?"Create account →":"Sign in →";$("switchLabel").textContent=registering?"Already have an account?":"New to CineMate?";$("authToggle").textContent=registering?"Sign in":"Create an account";msg("statusMessage","");};
+$("authForm").onsubmit=async e=>{e.preventDefault();$("authSubmit").disabled=true;try{if(registering){const n=$("displayName").value.trim();if(n.length<2)throw Error("Enter a name with at least 2 characters.");const r=await createUserWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);await updateProfile(r.user,{displayName:n});}else await signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);}catch(e){msg("statusMessage",errorText(e),true);}finally{$("authSubmit").disabled=false;}};
+$("logoutBtn").onclick=async()=>{stopListeners();await signOut(auth);cleanUrl();};
+onAuthStateChanged(auth,u=>{currentUser=u;$("logoutBtn").hidden=!u;if(!u){stopListeners();show("auth");$("navUsername").textContent="Welcome";return;}const n=nameOf(u);$("navUsername").textContent=n;$("userName").textContent=n;$("profileInitial").textContent=n[0].toUpperCase();show("dashboard");const c=new URLSearchParams(location.search).get("room");if(c&&/^[A-HJ-NP-Z2-9]{6}$/i.test(c)){$("joinRoomCode").value=c.toUpperCase();msg("dashboardMessage","Invitation found. Join the room.");}});
 
-function showMessage(element, text, error = false) {
-  element.textContent = text || "";
-  element.classList.toggle("success", Boolean(text) && !error);
-  if (error) element.classList.remove("success");
+$("createRoomBtn").onclick=async()=>{if(busy||!currentUser)return;const n=$("newRoomName").value.trim();if(n.length<3){msg("dashboardMessage","Room name needs at least 3 characters.",true);return;}busy=true;$("createRoomBtn").disabled=true;try{let made=false;for(let i=0;i<8&&!made;i++){const c=codeGen(),r=doc(db,"rooms",c);try{await runTransaction(db,async t=>{const s=await t.get(r);if(s.exists())throw Error("COLLISION");t.set(r,{roomName:n,roomCode:c,hostId:currentUser.uid,hostName:nameOf(currentUser),members:[currentUser.uid],memberNames:{[currentUser.uid]:nameOf(currentUser)},status:"open",video:null,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});});made=true;await openRoom(c);}catch(e){if(e.message!=="COLLISION")throw e;}}if(!made)throw Error("Could not create room. Try again.");}catch(e){msg("dashboardMessage",errorText(e),true);}finally{busy=false;$("createRoomBtn").disabled=false;}};
+$("joinRoomBtn").onclick=async()=>{if(busy||!currentUser)return;const c=$("joinRoomCode").value.trim().toUpperCase();if(!/^[A-HJ-NP-Z2-9]{6}$/.test(c)){msg("dashboardMessage","Enter a valid 6-character room code.",true);return;}busy=true;$("joinRoomBtn").disabled=true;try{const r=doc(db,"rooms",c);await runTransaction(db,async t=>{const s=await t.get(r);if(!s.exists())throw Error("ROOM_NOT_FOUND");const d=s.data();if(d.status!=="open")throw Error("ROOM_CLOSED");if(!d.members.includes(currentUser.uid)){if(d.members.length>=20)throw Error("ROOM_FULL");t.update(r,{members:[...d.members,currentUser.uid],memberNames:{...(d.memberNames||{}),[currentUser.uid]:nameOf(currentUser)},updatedAt:serverTimestamp()});}});await openRoom(c);}catch(e){const m={ROOM_NOT_FOUND:"Room not found.",ROOM_CLOSED:"This room is closed.",ROOM_FULL:"This room is full."};msg("dashboardMessage",m[e.message]||errorText(e),true);}finally{busy=false;$("joinRoomBtn").disabled=false;}};
+
+async function openRoom(c){stopListeners();roomCode=c;show("room");$("roomTitle").textContent="Loading room…";const u=new URL(location.href);u.searchParams.set("room",c);history.replaceState({},"",u);roomUnsub=onSnapshot(roomRef(),s=>{if(!s.exists()||s.data().status!=="open"||!s.data().members?.includes(currentUser.uid)){stopListeners();show("dashboard");cleanUrl();msg("dashboardMessage","This room is no longer available.",true);return;}roomData=s.data();renderRoom();renderVideo(roomData.video);applyRemotePlayback(roomData.playback);},e=>msg("roomMessage",errorText(e),true));listenChat();}
+function renderRoom(){const r=roomData;$("roomTitle").textContent=r.roomName||"Movie night";$("roomCodeDisplay").textContent=$("roomCodeInline").textContent=r.roomCode||roomCode;$("memberCount").textContent=`${r.members.length}/20`;$("hostNameDisplay").textContent=r.hostName||"Host";$("hostVideoTools").hidden=!isHost();$("leaveRoomBtn").hidden=isHost();$("closeRoomBtn").hidden=!isHost();const list=$("membersList");list.replaceChildren();r.members.forEach((uid,i)=>{const el=document.createElement("div");el.className="member";const nm=roomName(r,uid,i);const av=document.createElement("span");av.className="member-avatar";av.textContent=nm[0].toUpperCase();const tx=document.createElement("span");tx.textContent=nm+(uid===currentUser.uid?" (You)":"")+(uid===r.hostId?" · Host":"");el.append(av,tx);list.append(el);});}
+
+function parseVideo(raw){let u;try{u=new URL(raw);}catch{throw Error("Enter a valid video URL.");}const host=u.hostname.replace(/^www\./,"");let m;if(host==="youtu.be"){m=u.pathname.slice(1).split("/")[0];}else if(host.endsWith("youtube.com")){m=u.searchParams.get("v")||u.pathname.match(/\/embed\/([^/?]+)/)?.[1]||u.pathname.match(/\/shorts\/([^/?]+)/)?.[1];}if(m&&/^[\w-]{11}$/.test(m))return {type:"youtube",id:m,url:`https://www.youtube.com/embed/${m}?enablejsapi=1&playsinline=1`,original:raw};m=u.pathname.match(/\/file\/d\/([^/]+)/)?.[1]||u.searchParams.get("id");if(host==="drive.google.com"&&m)return {type:"drive",id:m,url:`https://drive.google.com/file/d/${m}/preview`,original:raw};if(/\.(mp4|webm|ogg)(\?.*)?$/i.test(u.pathname+u.search))return {type:"mp4",url:raw,original:raw};throw Error("Supported links: YouTube, Google Drive sharing links, or direct MP4/WebM video URLs.");}
+$("setVideoBtn").onclick=async()=>{if(!isHost())return;try{const parsed=parseVideo($("videoUrl").value.trim());await runTransaction(db,async t=>{const s=await t.get(roomRef());if(!s.exists()||s.data().hostId!==currentUser.uid)throw Error("Only the host can change the video.");t.update(roomRef(),{video:{...parsed,title:$("videoName").value.trim()||"Now playing",updatedAt:Date.now()},updatedAt:serverTimestamp()});});msg("roomMessage","Video added to the room.");}catch(e){msg("roomMessage",errorText(e),true);}};
+function renderVideo(v){const key=v?`${v.type}:${v.id||v.url}:${v.updatedAt}`:"";if(key===lastVideoKey)return;lastVideoKey=key;player=null;$("videoStage").replaceChildren();$("videoControls").hidden=!v;$("videoTitle").textContent=v?.title||"Choose a video";$("videoSourceLabel").textContent=v?({youtube:"YOUTUBE",drive:"GOOGLE DRIVE",mp4:"MP4 VIDEO"}[v.type]||"VIDEO"):"NO VIDEO";if(!v){const d=document.createElement("div");d.className="empty-screen";d.innerHTML='<div class="brand-mark big">C</div><h2>The show starts<br><span>with you.</span></h2><p>The host can add a video below.</p>'; $("videoStage").append(d);return;}
+if(v.type==="mp4"){const el=document.createElement("video");el.id="sharedVideo";el.src=v.url;el.controls=isHost();el.playsInline=true;el.preload="metadata";$("videoStage").append(el);player=el;el.addEventListener("play",()=>publishPlayback("play",el.currentTime));el.addEventListener("pause",()=>{if(!el.ended)publishPlayback("pause",el.currentTime);});el.addEventListener("seeked",()=>publishPlayback("seek",el.currentTime));}else{const frame=document.createElement("iframe");frame.src=v.url;frame.allow="autoplay; encrypted-media; picture-in-picture";frame.allowFullscreen=true;frame.referrerPolicy="strict-origin-when-cross-origin";$("videoStage").append(frame);player=frame;if(v.type==="drive")$("syncStatus").textContent="Drive preview: playback is not remotely synchronized.";else $("syncStatus").textContent="YouTube: use the player controls. Sync support depends on browser playback permissions.";}
 }
-function userName(user = currentUser) {
-  return user?.displayName || user?.email?.split("@")[0] || "Movie Lover";
-}
-function friendlyError(error) {
-  const known = {
-    "auth/email-already-in-use": "This email is already registered.",
-    "auth/invalid-email": "Please enter a valid email address.",
-    "auth/invalid-credential": "Email or password is incorrect.",
-    "auth/weak-password": "Use a password with at least 6 characters.",
-    "auth/network-request-failed": "Network error. Check your connection.",
-    "auth/too-many-requests": "Too many attempts. Please try again later.",
-    "permission-denied": "Permission denied. Check the Firestore rules.",
-    "unavailable": "Firebase is temporarily unavailable. Try again."
-  };
-  return known[error.code] || error.message || "Something went wrong.";
-}
-function setBusy(button, busy, normalText) {
-  button.disabled = busy;
-  button.dataset.normalText = normalText;
-  button.textContent = busy ? "Please wait..." : normalText;
-}
-function stopRoomListener() {
-  if (roomUnsubscribe) roomUnsubscribe();
-  roomUnsubscribe = null;
-}
-function showDashboard() {
-  stopRoomListener();
-  activeRoomCode = null;
-  activeRoomData = null;
-  authPanel.hidden = true;
-  dashboardPanel.hidden = false;
-  roomPanel.hidden = true;
-}
-function cleanRoomUrl() {
-  const url = new URL(location.href);
-  url.searchParams.delete("room");
-  history.replaceState({}, "", url);
-}
-function makeRoomCode() {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const values = new Uint32Array(6);
-  crypto.getRandomValues(values);
-  return Array.from(values, n => chars[n % chars.length]).join("");
-}
-async function copyText(value) {
-  try {
-    await navigator.clipboard.writeText(value);
-    return true;
-  } catch {
-    return false;
-  }
-}
-function roomMemberName(room, uid, index) {
-  if (uid === room.hostId) return room.hostName || "Host";
-  return room.memberNames?.[uid] || `Member ${index + 1}`;
-}
-
-// Authentication mode
-authToggle.addEventListener("click", () => {
-  isRegistering = !isRegistering;
-  nameFieldWrap.hidden = !isRegistering;
-  displayName.required = isRegistering;
-  password.autocomplete = isRegistering ? "new-password" : "current-password";
-  $("formTitle").textContent = isRegistering ? "Create your account" : "Sign in";
-  $("formSubtitle").textContent = isRegistering
-    ? "Join your friends and start your movie nights."
-    : "Continue to your private cinema.";
-  authSubmit.innerHTML = isRegistering ? "Create account <span>→</span>" : "Sign in <span>→</span>";
-  $("switchLabel").textContent = isRegistering ? "Already have an account?" : "New to CineMate?";
-  authToggle.textContent = isRegistering ? "Sign in" : "Create an account";
-  showMessage(statusMessage, "");
-});
-
-authForm.addEventListener("submit", async event => {
-  event.preventDefault();
-  const enteredName = displayName.value.trim();
-  if (isRegistering && enteredName.length < 2) {
-    showMessage(statusMessage, "Please enter a name with at least 2 characters.", true);
-    return;
-  }
-  setBusy(authSubmit, true, isRegistering ? "Create account →" : "Sign in →");
-  try {
-    if (isRegistering) {
-      const result = await createUserWithEmailAndPassword(auth, email.value.trim(), password.value);
-      await updateProfile(result.user, { displayName: enteredName });
-    } else {
-      await signInWithEmailAndPassword(auth, email.value.trim(), password.value);
-    }
-  } catch (error) {
-    showMessage(statusMessage, friendlyError(error), true);
-  } finally {
-    authSubmit.disabled = false;
-    authSubmit.innerHTML = isRegistering ? "Create account <span>→</span>" : "Sign in <span>→</span>";
-  }
-});
-
-logoutBtn.addEventListener("click", async () => {
-  try {
-    await signOut(auth);
-    cleanRoomUrl();
-  } catch (error) {
-    alert(friendlyError(error));
-  }
-});
-
-onAuthStateChanged(auth, user => {
-  currentUser = user;
-  logoutBtn.hidden = !user;
-  if (!user) {
-    stopRoomListener();
-    activeRoomCode = null;
-    activeRoomData = null;
-    authPanel.hidden = false;
-    dashboardPanel.hidden = true;
-    roomPanel.hidden = true;
-    $("navUsername").textContent = "Welcome";
-    return;
-  }
-
-  const name = userName(user);
-  $("navUsername").textContent = name;
-  $("userName").textContent = name;
-  $("profileInitial").textContent = name.charAt(0).toUpperCase();
-  showDashboard();
-
-  const inviteCode = new URLSearchParams(location.search).get("room");
-  if (inviteCode && /^[A-HJ-NP-Z2-9]{6}$/i.test(inviteCode)) {
-    $("joinRoomCode").value = inviteCode.toUpperCase();
-    showMessage(dashboardMessage, "Invitation found. Join the room using the code above.");
-  }
-});
-
-// Create a room
-createRoomBtn.addEventListener("click", async () => {
-  if (!currentUser || roomActionRunning) return;
-  const roomName = $("newRoomName").value.trim();
-  if (roomName.length < 3) {
-    showMessage(dashboardMessage, "Room name must be at least 3 characters.", true);
-    return;
-  }
-
-  roomActionRunning = true;
-  setBusy(createRoomBtn, true, "Create private room →");
-  try {
-    let createdCode = null;
-    for (let attempt = 0; attempt < 6; attempt++) {
-      const code = makeRoomCode();
-      const ref = doc(db, "rooms", code);
-      try {
-        await runTransaction(db, async transaction => {
-          const existing = await transaction.get(ref);
-          if (existing.exists()) throw new Error("ROOM_CODE_COLLISION");
-          transaction.set(ref, {
-            roomName,
-            roomCode: code,
-            hostId: currentUser.uid,
-            hostName: userName(),
-            members: [currentUser.uid],
-            memberNames: { [currentUser.uid]: userName() },
-            status: "open",
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp()
-          });
-        });
-        createdCode = code;
-        break;
-      } catch (error) {
-        if (error.message === "ROOM_CODE_COLLISION") continue;
-        throw error;
-      }
-    }
-    if (!createdCode) throw new Error("Could not create a room code. Please try again.");
-    $("newRoomName").value = "";
-    await openRoom(createdCode);
-  } catch (error) {
-    showMessage(dashboardMessage, friendlyError(error), true);
-  } finally {
-    roomActionRunning = false;
-    setBusy(createRoomBtn, false, "Create private room →");
-  }
-});
-
-// Join a room
-joinRoomBtn.addEventListener("click", async () => {
-  if (!currentUser || roomActionRunning) return;
-  const code = $("joinRoomCode").value.trim().toUpperCase();
-  if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code)) {
-    showMessage(dashboardMessage, "Enter a valid 6-character room code.", true);
-    return;
-  }
-
-  roomActionRunning = true;
-  setBusy(joinRoomBtn, true, "Join cinema →");
-  try {
-    const ref = doc(db, "rooms", code);
-    await runTransaction(db, async transaction => {
-      const snapshot = await transaction.get(ref);
-      if (!snapshot.exists()) throw new Error("ROOM_NOT_FOUND");
-      const room = snapshot.data();
-      if (room.status !== "open") throw new Error("ROOM_CLOSED");
-      if (!Array.isArray(room.members)) throw new Error("ROOM_DATA_INVALID");
-      if (room.members.includes(currentUser.uid)) return;
-      if (room.members.length >= 20) throw new Error("ROOM_FULL");
-      const names = { ...(room.memberNames || {}), [currentUser.uid]: userName() };
-      transaction.update(ref, {
-        members: [...room.members, currentUser.uid],
-        memberNames: names,
-        updatedAt: serverTimestamp()
-      });
-    });
-    $("joinRoomCode").value = "";
-    await openRoom(code);
-  } catch (error) {
-    const custom = {
-      ROOM_NOT_FOUND: "Room not found. Check the code and try again.",
-      ROOM_CLOSED: "This room has been closed by its host.",
-      ROOM_FULL: "This room is full (20 people maximum).",
-      ROOM_DATA_INVALID: "This room has invalid data."
-    };
-    showMessage(dashboardMessage, custom[error.message] || friendlyError(error), true);
-  } finally {
-    roomActionRunning = false;
-    setBusy(joinRoomBtn, false, "Join cinema →");
-  }
-});
-
-// Open room and listen for live changes
-async function openRoom(code) {
-  stopRoomListener();
-  activeRoomCode = code;
-  authPanel.hidden = true;
-  dashboardPanel.hidden = true;
-  roomPanel.hidden = false;
-  $("roomTitle").textContent = "Loading room...";
-  $("roomCodeDisplay").textContent = code;
-  $("roomCodeInline").textContent = code;
-  showMessage(roomMessage, "");
-
-  const ref = doc(db, "rooms", code);
-  roomUnsubscribe = onSnapshot(ref, snapshot => {
-    if (!snapshot.exists()) {
-      stopRoomListener();
-      showDashboard();
-      showMessage(dashboardMessage, "This room is no longer available.", true);
-      cleanRoomUrl();
-      return;
-    }
-    const room = snapshot.data();
-    if (room.status === "closed") {
-      stopRoomListener();
-      showDashboard();
-      showMessage(dashboardMessage, "The host has closed this room.", true);
-      cleanRoomUrl();
-      return;
-    }
-    if (!Array.isArray(room.members) || !room.members.includes(currentUser.uid)) {
-      stopRoomListener();
-      showDashboard();
-      showMessage(dashboardMessage, "You are no longer a member of this room.", true);
-      cleanRoomUrl();
-      return;
-    }
-    activeRoomData = room;
-    renderRoom(room);
-  }, error => showMessage(roomMessage, friendlyError(error), true));
-
-  const url = new URL(location.href);
-  url.searchParams.set("room", code);
-  history.replaceState({}, "", url);
-}
-
-function renderRoom(room) {
-  $("roomTitle").textContent = room.roomName || "Movie night";
-  $("roomCodeDisplay").textContent = room.roomCode || activeRoomCode;
-  $("roomCodeInline").textContent = room.roomCode || activeRoomCode;
-  $("memberCount").textContent = `${room.members.length}/20`;
-  $("hostNameDisplay").textContent = room.hostName || "Room host";
-
-  const list = $("membersList");
-  list.replaceChildren();
-  room.members.forEach((uid, index) => {
-    const host = uid === room.hostId;
-    const mine = uid === currentUser.uid;
-    const name = roomMemberName(room, uid, index);
-    const item = document.createElement("div");
-    item.className = "member-item";
-    const avatar = document.createElement("div");
-    avatar.className = "member-avatar";
-    avatar.textContent = name.charAt(0).toUpperCase();
-    const details = document.createElement("div");
-    const memberName = document.createElement("div");
-    memberName.className = "member-name";
-    memberName.textContent = `${name}${mine ? " (You)" : ""}`;
-    const role = document.createElement("span");
-    role.className = "member-role";
-    role.textContent = host ? "Room host" : "Participant";
-    details.append(memberName, role);
-    item.append(avatar, details);
-    list.append(item);
-  });
-
-  const isHost = currentUser.uid === room.hostId;
-  leaveRoomBtn.hidden = isHost;
-  closeRoomBtn.hidden = !isHost;
-}
-
-// Copy room code and invitation
-$("copyCodeBtn").addEventListener("click", async () => {
-  if (!activeRoomCode) return;
-  const ok = await copyText(activeRoomCode);
-  showMessage(roomMessage, ok ? "Room code copied." : "Copy failed. Please copy the code manually.", !ok);
-});
-$("copyInviteBtn").addEventListener("click", async () => {
-  if (!activeRoomCode) return;
-  const url = new URL(location.href);
-  url.searchParams.set("room", activeRoomCode);
-  const ok = await copyText(url.toString());
-  showMessage(roomMessage, ok ? "Invitation link copied. Send it to your friends." : "Copy failed. Please copy the link from your browser.", !ok);
-});
-
-// Participant leaves
-leaveRoomBtn.addEventListener("click", async () => {
-  if (!activeRoomCode || !currentUser || roomActionRunning) return;
-  roomActionRunning = true;
-  leaveRoomBtn.disabled = true;
-  try {
-    const ref = doc(db, "rooms", activeRoomCode);
-    await runTransaction(db, async transaction => {
-      const snapshot = await transaction.get(ref);
-      if (!snapshot.exists()) return;
-      const room = snapshot.data();
-      if (room.hostId === currentUser.uid) throw new Error("The host must close the room instead.");
-      const nextMembers = room.members.filter(uid => uid !== currentUser.uid);
-      const nextNames = { ...(room.memberNames || {}) };
-      delete nextNames[currentUser.uid];
-      transaction.update(ref, {
-        members: nextMembers,
-        memberNames: nextNames,
-        updatedAt: serverTimestamp()
-      });
-    });
-    stopRoomListener();
-    activeRoomCode = null;
-    activeRoomData = null;
-    cleanRoomUrl();
-    showDashboard();
-  } catch (error) {
-    showMessage(roomMessage, friendlyError(error), true);
-  } finally {
-    roomActionRunning = false;
-    leaveRoomBtn.disabled = false;
-  }
-});
-
-// Host closes the room
-closeRoomBtn.addEventListener("click", async () => {
-  if (!activeRoomCode || !currentUser || roomActionRunning) return;
-  if (!confirm("Close this cinema for everyone? This cannot be undone.")) return;
-  roomActionRunning = true;
-  closeRoomBtn.disabled = true;
-  try {
-    const ref = doc(db, "rooms", activeRoomCode);
-    await runTransaction(db, async transaction => {
-      const snapshot = await transaction.get(ref);
-      if (!snapshot.exists()) return;
-      const room = snapshot.data();
-      if (room.hostId !== currentUser.uid) throw new Error("Only the host can close this room.");
-      transaction.update(ref, { status: "closed", updatedAt: serverTimestamp() });
-    });
-    stopRoomListener();
-    activeRoomCode = null;
-    activeRoomData = null;
-    cleanRoomUrl();
-    showDashboard();
-    showMessage(dashboardMessage, "Your room has been closed.");
-  } catch (error) {
-    showMessage(roomMessage, friendlyError(error), true);
-  } finally {
-    roomActionRunning = false;
-    closeRoomBtn.disabled = false;
-  }
-});
-
-// Back button: participants leave; host returns to lobby without closing.
-$("backDashboardBtn").addEventListener("click", async () => {
-  if (!activeRoomCode || !currentUser) return;
-  if (activeRoomData?.hostId === currentUser.uid) {
-    if (!confirm("You are the host. Close the room for everyone before leaving?")) return;
-    closeRoomBtn.click();
-  } else {
-    leaveRoomBtn.click();
-  }
-});
+let publishing=false, lastRemotePlayback=0;
+async function publishPlayback(action,time){if(!isHost()||!roomCode||publishing||roomData?.video?.type!=="mp4")return;publishing=true;try{const {updateDoc}=await import("https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js");await updateDoc(roomRef(),{playback:{action,time,at:Date.now(),by:currentUser.uid},updatedAt:serverTimestamp()});}catch{}finally{publishing=false;}}
+function applyRemotePlayback(p){if(!p||p.by===currentUser?.uid||!(player instanceof HTMLVideoElement)||!p.at||p.at===lastRemotePlayback)return;lastRemotePlayback=p.at;const target=Number(p.time)||0;try{if(Math.abs(player.currentTime-target)>2)player.currentTime=target;if(p.action==="play")player.play().catch(()=>{});else if(p.action==="pause")player.pause();}catch{}}
+$("playPauseBtn").onclick=()=>{if(player instanceof HTMLVideoElement){if(player.paused)player.play().catch(()=>{});else player.pause();}else msg("roomMessage","Use the controls inside the video player. For Google Drive, each viewer controls their own playback.");};
+$("syncBtn").onclick=async()=>{if(!roomData?.playback||!(player instanceof HTMLVideoElement)){msg("roomMessage","Sync is available for supported MP4 links when the host has started playback.");return;}const p=roomData.playback;player.currentTime=p.time||0;if(p.action==="play")await player.play().catch(()=>{});else player.pause();msg("roomMessage","Synced to the latest host playback position.");};
+let lastPlaybackAt=0;
+onAuthStateChanged(auth,u=>{if(u&&roomCode){/* room listener handles updates */}});
+function listenChat(){chatUnsub?.();const q=query(collection(db,"rooms",roomCode,"messages"),orderBy("createdAt","asc"),limit(100));chatUnsub=onSnapshot(q,s=>{const box=$("chatMessages");box.replaceChildren();if(s.empty){const p=document.createElement("p");p.className="muted";p.textContent="No messages yet. Say hello!";box.append(p);return;}s.forEach(d=>{const m=d.data(),row=document.createElement("div");row.className="chat-message";const meta=document.createElement("div");meta.className="chat-meta";meta.textContent=(m.name||"Member")+" · "+(m.createdAt?.toDate?m.createdAt.toDate().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):"now");const body=document.createElement("div");body.textContent=m.text||"";row.append(meta,body);box.append(row);});box.scrollTop=box.scrollHeight;},e=>msg("roomMessage",errorText(e),true));}
+$("chatForm").onsubmit=async e=>{e.preventDefault();const text=$("chatInput").value.trim();if(!text||!roomCode||!isMember(roomData))return;const b=e.submitter;b.disabled=true;try{await addDoc(collection(db,"rooms",roomCode,"messages"),{uid:currentUser.uid,name:nameOf(currentUser),text,createdAt:serverTimestamp()});$("chatInput").value="";}catch(e){msg("roomMessage",errorText(e),true);}finally{b.disabled=false;}};
+$("copyCodeBtn").onclick=async()=>msg("roomMessage",await copy(roomCode)?"Room code copied.":"Could not copy the code.",false);
+$("copyInviteBtn").onclick=async()=>{const u=new URL(location.href);u.searchParams.set("room",roomCode);msg("roomMessage",await copy(u.href)?"Invitation link copied.":"Could not copy the link.",false);};
+async function leave(close){if(!roomCode||busy)return;busy=true;try{await runTransaction(db,async t=>{const s=await t.get(roomRef());if(!s.exists())return;const r=s.data();if(close){if(r.hostId!==currentUser.uid)throw Error("Only the host can close the room.");t.update(roomRef(),{status:"closed",updatedAt:serverTimestamp()});}else{if(r.hostId===currentUser.uid)throw Error("The host must close the room.");const members=r.members.filter(x=>x!==currentUser.uid),names={...(r.memberNames||{})};delete names[currentUser.uid];t.update(roomRef(),{members,memberNames:names,updatedAt:serverTimestamp()});}});stopListeners();roomCode=null;roomData=null;show("dashboard");cleanUrl();msg("dashboardMessage",close?"Room closed for everyone.":"You left the room.");}catch(e){msg("roomMessage",errorText(e),true);}finally{busy=false;}}
+$("leaveRoomBtn").onclick=()=>leave(false);$("closeRoomBtn").onclick=()=>{if(confirm("Close this room for everyone?"))leave(true);};$("backDashboardBtn").onclick=()=>{if(isHost()){if(confirm("Close this room for everyone before returning to the lobby?"))leave(true);}else leave(false);};
