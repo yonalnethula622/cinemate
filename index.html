@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#09090f">
+  <title>CineMate — Watch Together</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header class="navbar">
+    <a href="#" class="brand">
+      <span class="brand-icon">▶</span>
+      CineMate<span class="brand-dot">.</span>
+    </a>
+    <span class="nav-caption">YOUR PRIVATE CINEMA</span>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-tag">
+        <span class="live-dot"></span>
+        YOUR MOVIE NIGHT STARTS HERE
+      </div>
+
+      <h1>Movies are better<br> <span>together.</span></h1>
+
+      <p class="hero-description">
+        Watch your favourite videos in perfect sync.
+        Chat, connect and enjoy every moment together.
+      </p>
+
+      <div class="features">
+        <div>🎬 <span>Watch Together</span></div>
+        <div>💬 <span>Live Chat</span></div>
+        <div>🔒 <span>Private Rooms</span></div>
+      </div>
+    </section>
+
+    <section class="auth-card" id="authPanel">
+      <div class="card-heading">
+        <div class="card-icon">✦</div>
+        <h2 id="formTitle">Welcome to CineMate</h2>
+        <p id="formSubtitle">Sign in to enter your cinema.</p>
+      </div>
+
+      <form id="authForm">
+
+        <div class="field" id="nameFieldWrap" hidden>
+          <label for="displayName">Your name</label>
+          <input
+            type="text"
+            id="displayName"
+            placeholder="Enter your username"
+            maxlength="24"
+            autocomplete="name"
+          >
+        </div>
+
+        <div class="field">
+          <label for="email">Email address</label>
+          <input
+            type="email"
+            id="email"
+            placeholder="you@example.com"
+            autocomplete="email"
+            required
+          >
+        </div>
+
+        <div class="field">
+          <label for="password">Password</label>
+          <input
+            type="password"
+            id="password"
+            placeholder="At least 6 characters"
+            minlength="6"
+            autocomplete="current-password"
+            required
+          >
+        </div>
+
+        <button class="primary-button" id="authSubmit" type="submit">
+          Sign In <span>→</span>
+        </button>
+
+      </form>
+
+      <p class="switch-text">
+        <span id="switchLabel">New to CineMate?</span>
+        <button id="authToggle" type="button">Create account</button>
+      </p>
+
+      <p class="status-message" id="statusMessage" aria-live="polite"></p>
+    </section>
+
+    <section class="welcome-card" id="appPanel" hidden>
+      <div class="welcome-icon">🎬</div>
+      <p class="welcome-small">YOUR CINEMA IS READY</p>
+      <h2>Welcome, <span id="userName">Movie Lover</span>!</h2>
+      <p id="userEmail" class="user-email"></p>
+
+      <div class="coming-soon">
+        <span>✦</span>
+        Your private cinema is being prepared.
+        <span>✦</span>
+      </div>
+
+      <button class="secondary-button" id="logoutBtn">
+        Sign Out
+      </button>
+    </section>
+
+  </main>
+
+  <footer>
+    <p>© 2026 CineMate. Watch together. Stay connected.</p>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
