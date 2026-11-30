@@ -818,5 +818,24 @@ footer {
   .room-details {
     flex-wrap: wrap;
   }
+#authPanel {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 420px;
+  align-items: center;
+  gap: 75px;
+}
+
+#authPanel .auth-card {
+  width: 100%;
+}
+
+@media (max-width: 850px) {
+  #authPanel {
+    grid-template-columns: 1fr;
+    gap: 35px;
+    max-width: 500px;
+    margin: auto;
+  }
 }
 
