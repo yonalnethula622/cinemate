@@ -368,4 +368,455 @@ footer {
   .hero h1 {
     font-size: 45px;
   }
+  
+/* =========================================
+   CINEMATE MILESTONE 2 - CINEMA DASHBOARD
+========================================= */
+
+.nav-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #c6c3d3;
+  font-size: 12px;
 }
+
+.online-indicator {
+  width: 8px;
+  height: 8px;
+  background: #65d994;
+  border-radius: 50%;
+}
+
+.nav-logout {
+  padding: 9px 15px;
+  background: #1b1b29;
+  color: white;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.dashboard,
+.room-panel {
+  width: 100%;
+  grid-column: 1 / -1;
+  padding: 35px 0;
+}
+
+.dashboard-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 35px;
+  gap: 20px;
+}
+
+.dashboard-heading h1,
+.room-heading h1 {
+  font-family: 'Outfit', sans-serif;
+  font-size: clamp(28px, 4vw, 42px);
+  margin: 10px 0;
+  letter-spacing: -1.5px;
+}
+
+.dashboard-heading h1 span {
+  color: var(--purple-light);
+}
+
+.eyebrow {
+  color: var(--purple-light);
+  font-size: 10px;
+  letter-spacing: 2px;
+  font-weight: 800;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.profile-circle {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: linear-gradient(135deg, #9b78ff, #603dc1);
+  color: white;
+  font-size: 23px;
+  font-weight: 800;
+}
+
+.dashboard-banner {
+  min-height: 220px;
+  background:
+    radial-gradient(ellipse at 85% 50%, rgba(155,120,255,.35), transparent 40%),
+    linear-gradient(120deg, #201a36, #171326);
+  border: 1px solid rgba(155,120,255,.2);
+  border-radius: 20px;
+  padding: 35px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  overflow: hidden;
+  position: relative;
+  margin-bottom: 35px;
+}
+
+.banner-content {
+  position: relative;
+  z-index: 1;
+}
+
+.banner-label {
+  color: var(--purple-light);
+  font-size: 10px;
+  letter-spacing: 2px;
+  font-weight: 800;
+}
+
+.banner-content h2 {
+  font-family: 'Outfit', sans-serif;
+  font-size: clamp(28px, 4vw, 43px);
+  line-height: 1.15;
+  margin: 14px 0;
+}
+
+.banner-content p {
+  color: #aaa5be;
+  font-size: 13px;
+}
+
+.banner-decoration {
+  font-size: 100px;
+  color: rgba(190,165,255,.13);
+  transform: rotate(-12deg);
+  margin-right: 35px;
+}
+
+.room-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+
+.action-card {
+  padding: 27px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 18px;
+}
+
+.action-icon {
+  width: 45px;
+  height: 45px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: rgba(155,120,255,.13);
+  color: var(--purple-light);
+  font-size: 23px;
+  margin-bottom: 17px;
+}
+
+.action-card h2 {
+  font-family: 'Outfit', sans-serif;
+  font-size: 21px;
+  margin-bottom: 8px;
+}
+
+.action-card > p {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.7;
+  margin-bottom: 23px;
+}
+
+.secondary-button {
+  width: 100%;
+  padding: 15px;
+  border: 1px solid rgba(155,120,255,.4);
+  background: rgba(155,120,255,.1);
+  color: var(--purple-light);
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 800;
+  transition: .2s;
+}
+
+.secondary-button:hover {
+  background: rgba(155,120,255,.2);
+}
+
+.room-actions .primary-button,
+.room-actions .secondary-button {
+  margin-top: 5px;
+}
+
+.dashboard-info {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.dashboard-info div {
+  padding: 17px;
+  background: #11111b;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 20px;
+}
+
+.dashboard-info strong,
+.dashboard-info span {
+  display: block;
+}
+
+.dashboard-info strong {
+  font-size: 12px;
+  margin-top: 8px;
+}
+
+.dashboard-info span {
+  color: var(--muted);
+  font-size: 10px;
+  margin-top: 5px;
+}
+
+.room-panel {
+  max-width: 100%;
+}
+
+.back-button {
+  background: none;
+  color: var(--purple-light);
+  border: none;
+  cursor: pointer;
+  font-weight: 700;
+  margin-bottom: 35px;
+}
+
+.room-heading {
+  margin-bottom: 25px;
+}
+
+.room-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 20px;
+}
+
+.room-main-card,
+.members-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px;
+}
+
+.room-preview {
+  min-height: 260px;
+  border-radius: 12px;
+  background:
+    radial-gradient(ellipse at center, rgba(155,120,255,.15), transparent 55%),
+    #08080e;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.preview-play {
+  width: 65px;
+  height: 65px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #9069ee;
+  color: white;
+  font-size: 23px;
+  padding-left: 4px;
+}
+
+.room-preview p {
+  font-size: 11px;
+  letter-spacing: 2px;
+  font-weight: 800;
+}
+
+.room-preview span {
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+.room-details {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 23px 0;
+  gap: 15px;
+}
+
+.detail-label {
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 2px;
+}
+
+.room-details h2 {
+  font-family: 'Outfit', sans-serif;
+  font-size: 29px;
+  letter-spacing: 4px;
+  margin-top: 7px;
+}
+
+.room-details .secondary-button {
+  width: auto;
+  padding: 12px 17px;
+}
+
+.members-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.members-heading h3 {
+  font-family: 'Outfit', sans-serif;
+  font-size: 16px;
+}
+
+.member-count {
+  padding: 5px 9px;
+  border-radius: 15px;
+  background: rgba(155,120,255,.15);
+  color: var(--purple-light);
+  font-size: 11px;
+}
+
+.members-list {
+  min-height: 70px;
+  margin: 18px 0;
+}
+
+.member-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.member-avatar {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #302648;
+  color: #d2c3ff;
+  font-weight: 800;
+  font-size: 12px;
+}
+
+.member-name {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.member-role {
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+  margin-top: 3px;
+}
+
+.host-info {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 15px 0;
+  border-top: 1px solid var(--border);
+}
+
+.host-info strong,
+.host-info small {
+  display: block;
+}
+
+.host-info strong {
+  font-size: 12px;
+}
+
+.host-info small {
+  color: var(--muted);
+  font-size: 10px;
+  margin-top: 4px;
+}
+
+.leave-button {
+  width: 100%;
+  padding: 11px;
+  background: rgba(255,90,90,.08);
+  color: #ff9292;
+  border: 1px solid rgba(255,90,90,.2);
+  border-radius: 9px;
+  cursor: pointer;
+  margin-top: 12px;
+}
+
+@media(max-width: 850px) {
+  main {
+    display: block;
+    width: 90%;
+  }
+
+  .room-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media(max-width: 600px) {
+  .room-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-info {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-banner {
+    padding: 24px;
+  }
+
+  .banner-decoration {
+    font-size: 60px;
+    margin-right: 0;
+  }
+
+  .dashboard-heading h1 {
+    font-size: 28px;
+  }
+
+  .nav-right {
+    gap: 7px;
+    font-size: 10px;
+  }
+
+  .nav-logout {
+    padding: 8px;
+    font-size: 10px;
+  }
+
+  .room-details {
+    flex-wrap: wrap;
+  }
+}
+
