@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -9,36 +10,35 @@
 </head>
 <body>
 
-  <header class="navbar">
-    <a href="#" class="brand">
-      <span class="brand-icon">▶</span>
-      CineMate<span class="brand-dot">.</span>
-    </a>
-    <span class="nav-caption">YOUR PRIVATE CINEMA</span>
-  </header>
+<header class="navbar">
+  <a href="#" class="brand">
+    <span class="brand-icon">▶</span>
+    CineMate<span class="brand-dot">.</span>
+  </a>
+  <div class="nav-right">
+    <span class="online-indicator"></span>
+    <span id="navUsername">Welcome</span>
+    <button id="logoutBtn" class="nav-logout">Sign Out</button>
+  </div>
+</header>
 
-  <main>
-    <section class="hero">
-      <div class="hero-tag">
-        <span class="live-dot"></span>
-        YOUR MOVIE NIGHT STARTS HERE
-      </div>
+<main>
 
-      <h1>Movies are better<br> <span>together.</span></h1>
+  <!-- AUTHENTICATION -->
+  <section class="hero" id="authPanel">
+    <div class="hero-tag">
+      <span class="live-dot"></span>
+      YOUR MOVIE NIGHT STARTS HERE
+    </div>
 
-      <p class="hero-description">
-        Watch your favourite videos in perfect sync.
-        Chat, connect and enjoy every moment together.
-      </p>
+    <h1>Movies are better<br><span>together.</span></h1>
 
-      <div class="features">
-        <div>🎬 <span>Watch Together</span></div>
-        <div>💬 <span>Live Chat</span></div>
-        <div>🔒 <span>Private Rooms</span></div>
-      </div>
-    </section>
+    <p class="hero-description">
+      Watch your favourite videos in perfect sync.
+      Chat, connect and enjoy every moment together.
+    </p>
 
-    <section class="auth-card" id="authPanel">
+    <section class="auth-card">
       <div class="card-heading">
         <div class="card-icon">✦</div>
         <h2 id="formTitle">Welcome to CineMate</h2>
@@ -46,45 +46,28 @@
       </div>
 
       <form id="authForm">
-
         <div class="field" id="nameFieldWrap" hidden>
-          <label for="displayName">Your name</label>
-          <input
-            type="text"
-            id="displayName"
-            placeholder="Enter your username"
-            maxlength="24"
-            autocomplete="name"
-          >
+          <label>Your name</label>
+          <input id="displayName" type="text"
+            placeholder="Enter your username" maxlength="24">
         </div>
 
         <div class="field">
-          <label for="email">Email address</label>
-          <input
-            type="email"
-            id="email"
-            placeholder="you@example.com"
-            autocomplete="email"
-            required
-          >
+          <label>Email address</label>
+          <input id="email" type="email"
+            placeholder="you@example.com" required>
         </div>
 
         <div class="field">
-          <label for="password">Password</label>
-          <input
-            type="password"
-            id="password"
+          <label>Password</label>
+          <input id="password" type="password"
             placeholder="At least 6 characters"
-            minlength="6"
-            autocomplete="current-password"
-            required
-          >
+            minlength="6" required>
         </div>
 
         <button class="primary-button" id="authSubmit" type="submit">
-          Sign In <span>→</span>
+          Sign In →
         </button>
-
       </form>
 
       <p class="switch-text">
@@ -92,32 +75,148 @@
         <button id="authToggle" type="button">Create account</button>
       </p>
 
-      <p class="status-message" id="statusMessage" aria-live="polite"></p>
+      <p class="status-message" id="statusMessage"></p>
     </section>
+  </section>
 
-    <section class="welcome-card" id="appPanel" hidden>
-      <div class="welcome-icon">🎬</div>
-      <p class="welcome-small">YOUR CINEMA IS READY</p>
-      <h2>Welcome, <span id="userName">Movie Lover</span>!</h2>
-      <p id="userEmail" class="user-email"></p>
+  <!-- CINEMA DASHBOARD -->
+  <section id="dashboardPanel" class="dashboard" hidden>
 
-      <div class="coming-soon">
-        <span>✦</span>
-        Your private cinema is being prepared.
-        <span>✦</span>
+    <div class="dashboard-heading">
+      <div>
+        <p class="eyebrow">YOUR PERSONAL CINEMA</p>
+        <h1>Welcome back, <span id="userName">Movie Lover</span>.</h1>
+        <p class="muted">What would you like to watch today?</p>
+      </div>
+      <div class="profile-circle" id="profileInitial">M</div>
+    </div>
+
+    <div class="dashboard-banner">
+      <div class="banner-content">
+        <span class="banner-label">THE CINEMATE EXPERIENCE</span>
+        <h2>Share the moment.<br>Enjoy the movie.</h2>
+        <p>Bring your friends together in your own private cinema.</p>
+      </div>
+      <div class="banner-decoration">▶</div>
+    </div>
+
+    <div class="room-actions">
+
+      <div class="action-card">
+        <div class="action-icon">✦</div>
+        <h2>Create a Room</h2>
+        <p>Start your own private cinema and invite your friends.</p>
+
+        <div class="field">
+          <label for="newRoomName">Room name</label>
+          <input id="newRoomName" type="text"
+            maxlength="40" placeholder="e.g. Friday Movie Night">
+        </div>
+
+        <button id="createRoomBtn" class="primary-button">
+          Create Private Room →
+        </button>
       </div>
 
-      <button class="secondary-button" id="logoutBtn">
-        Sign Out
-      </button>
-    </section>
+      <div class="action-card">
+        <div class="action-icon">♧</div>
+        <h2>Join a Room</h2>
+        <p>Have a room code? Enter it and join your friends.</p>
 
-  </main>
+        <div class="field">
+          <label for="joinRoomCode">Room code</label>
+          <input id="joinRoomCode" type="text"
+            maxlength="6" placeholder="ABC123"
+            autocomplete="off">
+        </div>
 
-  <footer>
-    <p>© 2026 CineMate. Watch together. Stay connected.</p>
-  </footer>
+        <button id="joinRoomBtn" class="secondary-button">
+          Join Cinema →
+        </button>
+      </div>
 
-  <script type="module" src="app.js"></script>
+    </div>
+
+    <div class="dashboard-info">
+      <div>🎬 <strong>Private Rooms</strong><span>Invite your friends</span></div>
+      <div>💬 <strong>Live Chat</strong><span>Coming next</span></div>
+      <div>🔊 <strong>Synced Video</strong><span>Coming next</span></div>
+    </div>
+
+    <p id="dashboardMessage" class="status-message"></p>
+
+  </section>
+
+  <!-- WATCH ROOM LOBBY -->
+  <section id="roomPanel" class="room-panel" hidden>
+
+    <button id="backDashboardBtn" class="back-button">
+      ← Dashboard
+    </button>
+
+    <div class="room-heading">
+      <p class="eyebrow">YOUR PRIVATE CINEMA</p>
+      <h1 id="roomTitle">Movie Night</h1>
+      <p class="muted">Your room is ready. Invite your friends!</p>
+    </div>
+
+    <div class="room-layout">
+
+      <div class="room-main-card">
+        <div class="room-preview">
+          <div class="preview-play">▶</div>
+          <p>YOUR CINEMA SCREEN</p>
+          <span>Video player coming in Milestone 4</span>
+        </div>
+
+        <div class="room-details">
+          <div>
+            <span class="detail-label">ROOM CODE</span>
+            <h2 id="roomCodeDisplay">------</h2>
+          </div>
+          <button id="copyCodeBtn" class="secondary-button">
+            Copy Code
+          </button>
+        </div>
+
+        <button id="copyInviteBtn" class="primary-button">
+          Copy Invitation Link ↗
+        </button>
+      </div>
+
+      <aside class="members-card">
+        <div class="members-heading">
+          <h3>People in this room</h3>
+          <span id="memberCount" class="member-count">0</span>
+        </div>
+
+        <div id="membersList" class="members-list"></div>
+
+        <div class="host-info">
+          <span>👑</span>
+          <div>
+            <strong id="hostNameDisplay">Room Host</strong>
+            <small>Room host</small>
+          </div>
+        </div>
+
+        <button id="leaveRoomBtn" class="leave-button">
+          Leave Room
+        </button>
+      </aside>
+
+    </div>
+
+    <p id="roomMessage" class="status-message"></p>
+
+  </section>
+
+</main>
+
+<footer>
+  © 2026 CineMate. Watch together. Stay connected.
+</footer>
+
+<script type="module" src="app.js"></script>
 </body>
 </html>
