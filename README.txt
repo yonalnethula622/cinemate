@@ -1,35 +1,48 @@
-CINEMATE — PROJECT FILES
+CINEMATE FINAL PROJECT
+======================
 
-Files:
-- index.html       Main page and layout
-- style.css        Complete responsive design
-- app.js           Firebase authentication and room functionality
-- firebase.js      Firebase connection
-- firestore.rules  Firestore security rules
+FILES
+- index.html
+- style.css
+- firebase.js
+- app.js
+- firestore.rules
 
-INSTALL:
-1. Replace the contents of your existing files with the matching files in this package.
-2. Keep all five files in the same GitHub repository folder.
-3. In Firebase Console, open Firestore Database > Rules.
-4. Replace the rules with the contents of firestore.rules and click Publish.
-5. Confirm Email/Password sign-in is enabled in Firebase Authentication.
-6. Open your GitHub Pages website and test with two accounts / two browsers.
+FEATURES
+- Email registration and sign in
+- Create and join private rooms
+- Share room code and invitation link
+- Live room member list
+- Host can set a video for everyone
+- Supported video links: YouTube, Google Drive preview links, direct MP4/WebM links
+- Live room chat
+- Host closes the room; participants can leave
 
-FEATURES IN THIS BUILD:
-- Email/password registration and sign in
-- Display names
-- Create private rooms
-- Join by 6-character room code
-- Invitation links
-- Live member list with participant names
-- Up to 20 members per room
-- Participants can leave
-- Host can close the room for everyone
-- Responsive desktop and mobile layout
+VIDEO SOURCES
+1) YouTube: paste a YouTube watch/share URL.
+2) Google Drive: upload the video to Google Drive from your computer. In Drive, open Share,
+   set General access to "Anyone with the link" and role "Viewer", copy the link, and paste it
+   into CineMate. CineMate embeds the Drive preview.
+3) Direct MP4/WebM URL: paste a publicly reachable direct video URL.
 
-IMPORTANT:
-- This build preserves your existing Firebase project and configuration.
-- It does not use Firebase Storage.
-- The cinema screen is currently a styled placeholder. Live video playback and chat are not included in this build yet.
-- Existing rooms created with the earlier code may not have memberNames. They remain readable; older participants without saved names display as Member N.
-- Never publish private service-account keys. The Firebase web config is intended to be included in a website; protect your data with Firestore rules and Firebase Authentication.
+IMPORTANT VIDEO LIMITATIONS
+- Google Drive preview is not a dedicated streaming CDN and does not expose a reliable
+  playback-control API. The Drive video appears for everyone, but each viewer may need to
+  start/pause/seek their own player. CineMate cannot guarantee synchronized Drive playback.
+- This build's synchronized playback controls are only basic for direct MP4/WebM URLs where
+  the browser can access the video URL. YouTube/Drive iframe playback is controlled inside
+  the embedded player and is not guaranteed to synchronize.
+- Uploading a video to Drive does not increase its source quality. The file's original
+  resolution/bitrate and Drive's playback processing determine what viewers receive.
+- Do not paste private Drive links. All invited viewers need permission to view the file.
+- Do not use a local computer file path (such as C:\\Videos\\movie.mp4); other users cannot
+  access files on your computer.
+
+FIREBASE SETUP
+1. Replace the website files with these files in your GitHub Pages repository.
+2. In Firebase Console > Firestore Database > Rules, replace the rules with firestore.rules
+   and click Publish.
+3. In Firebase Console > Authentication > Sign-in method, enable Email/Password.
+4. In Firebase Console > Authentication > Settings > Authorized domains, make sure your
+   GitHub Pages domain is allowed.
+5. Commit and push the files to GitHub.
