@@ -1,93 +1,67 @@
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn(){ return request.auth != null; }
+    function roomExists(code){ return exists(/databases/$(database)/documents/rooms/$(code)); }
+    function member(code){ return signedIn() && roomExists(code) &&
+      get(/databases/$(database)/documents/rooms/$(code)).data.members.hasAny([request.auth.uid]); }
+    function host(){ return signedIn() && resource.data.hostId == request.auth.uid; }
 
-    function signedIn() {
-      return request.auth != null;
-    }
-
-    function isRoomMember() {
-      return signedIn()
-        && resource.data.members is list
-        && resource.data.members.hasAny([request.auth.uid]);
-    }
-
-    function isRoomHost() {
-      return signedIn()
-        && resource.data.hostId == request.auth.uid;
-    }
-
-    match /rooms/{roomCode} {
-      // A signed-in user may read a room if they know its code.
+    match /rooms/{code} {
       allow get: if signedIn();
       allow list: if false;
-
       allow create: if signedIn()
-        && request.resource.data.keys().hasAll([
-          'roomName', 'roomCode', 'hostId', 'hostName',
-          'members', 'memberNames', 'status', 'createdAt', 'updatedAt'
-        ])
-        && request.resource.data.keys().hasOnly([
-          'roomName', 'roomCode', 'hostId', 'hostName',
-          'members', 'memberNames', 'status', 'createdAt', 'updatedAt'
-        ])
+        && request.resource.data.keys().hasAll(['roomName','roomCode','hostId','hostName','members','memberNames','status','video','createdAt','updatedAt'])
         && request.resource.data.hostId == request.auth.uid
-        && request.resource.data.roomCode == roomCode
+        && request.resource.data.roomCode == code
         && request.resource.data.roomName is string
         && request.resource.data.roomName.size() >= 3
         && request.resource.data.roomName.size() <= 40
-        && request.resource.data.hostName is string
-        && request.resource.data.hostName.size() >= 2
-        && request.resource.data.hostName.size() <= 24
-        && request.resource.data.members is list
-        && request.resource.data.members.size() == 1
-        && request.resource.data.members[0] == request.auth.uid
-        && request.resource.data.memberNames is map
-        && request.resource.data.memberNames[request.auth.uid] == request.resource.data.hostName
+        && request.resource.data.members == [request.auth.uid]
         && request.resource.data.status == 'open'
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
 
-      // A participant may add themselves or remove themselves.
-      allow update: if signedIn()
-        && resource.data.members is list
-        && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['members', 'memberNames', 'updatedAt'])
-        && request.resource.data.updatedAt == request.time
-        && request.resource.data.members is list
-        && request.resource.data.memberNames is map
-        && (
-          (
-            resource.data.status == 'open'
-            && resource.data.members.size() < 20
-            && request.resource.data.members.size() == resource.data.members.size() + 1
-            && request.resource.data.members.hasAll(resource.data.members)
-            && request.resource.data.members.hasAny([request.auth.uid])
-            && !resource.data.members.hasAny([request.auth.uid])
-            && request.resource.data.memberNames[request.auth.uid] is string
-            && request.resource.data.memberNames[request.auth.uid].size() >= 2
-            && request.resource.data.memberNames[request.auth.uid].size() <= 24
-          )
-          ||
-          (
-            resource.data.hostId != request.auth.uid
-            && resource.data.members.hasAny([request.auth.uid])
-            && request.resource.data.members.size() == resource.data.members.size() - 1
-            && resource.data.members.hasAll(request.resource.data.members)
-            && !request.resource.data.members.hasAny([request.auth.uid])
-          )
-        );
+      allow update: if signedIn() && (
+        // Participant joins
+        (resource.data.status == 'open'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members','memberNames','updatedAt'])
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.members.size() == resource.data.members.size()+1
+          && request.resource.data.members.hasAll(resource.data.members)
+          && request.resource.data.members.hasAny([request.auth.uid])
+          && !resource.data.members.hasAny([request.auth.uid])
+          && resource.data.members.size() < 20)
+        ||
+        // Participant leaves
+        (resource.data.hostId != request.auth.uid
+          && resource.data.members.hasAny([request.auth.uid])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members','memberNames','updatedAt'])
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.members.size() == resource.data.members.size()-1
+          && resource.data.members.hasAll(request.resource.data.members)
+          && !request.resource.data.members.hasAny([request.auth.uid]))
+        ||
+        // Host updates the selected video or closes room
+        (host()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['video','playback','status','updatedAt'])
+          && request.resource.data.updatedAt == request.time
+          && (request.resource.data.status == resource.data.status
+              || request.resource.data.status == 'closed'))
+      );
 
-      // Only the host may close the room.
-      allow update: if isRoomHost()
-        && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['status', 'updatedAt'])
-        && resource.data.status == 'open'
-        && request.resource.data.status == 'closed'
-        && request.resource.data.updatedAt == request.time;
-
-      allow delete: if false;
+      match /messages/{messageId} {
+        allow read: if member(code);
+        allow create: if member(code)
+          && request.resource.data.keys().hasOnly(['uid','name','text','createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.name is string
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 500
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
     }
   }
 }
