@@ -1,0 +1,14 @@
+MODIFIED WEB FILES:
+web/app.js (playback synchronization)
+web/style.css (YouTube player sizing)
+web/firebase.js (preserved exact existing config)
+web/index.html (preserved)
+web/firestore.rules (preserved)
+
+NEW DESKTOP FILES:
+desktop/main.cjs
+desktop/preload.cjs
+package.json
+assets/cinemate.ico
+assets/cinemate.png
+README.txt

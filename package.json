@@ -1,0 +1,53 @@
+{
+  "name": "cinemate-desktop",
+  "version": "1.0.0",
+  "description": "CineMate Windows desktop application",
+  "main": "desktop/main.cjs",
+  "author": "CineMate",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "start:hosted": "electron .",
+    "dist:win": "electron-builder --win nsis",
+    "dist:dir": "electron-builder --dir"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.cinemate.desktop",
+    "productName": "CineMate",
+    "directories": {
+      "buildResources": "assets",
+      "output": "release"
+    },
+    "files": [
+      "desktop/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/cinemate.ico",
+      "artifactName": "CineMate-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "CineMate",
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}
